@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>pasta_over_problem by Sakhi</title>
+<meta name="claude:search" content="A personal blog for pasta_over_problem by Sakhi. Visitors filter posts by college, hostel and travel, open a photo section, and vote in polls on a pink sticker-style page.">
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;800&family=Gaegu:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:inherit}
+body{margin:0;font:500 16px/1.5 'Bricolage Grotesque',system-ui,sans-serif;background:var(--bg);color:var(--ink);
+--bg:#ff8fc7;--card:#fff;--ink:#27104e;--pop:#d9ff43;--alt:#8ee6ff;--r:18px;--sh:6px 6px 0 var(--ink);--bd:3px solid var(--ink)}
+main{max-width:980px;margin:auto;padding:18px}
+h1{font-size:clamp(42px,11vw,104px);line-height:.95;margin:28px 0 12px;font-weight:800;overflow-wrap:anywhere}
+.hand{font:700 24px/1.2 Gaegu,cursive;margin:0 0 20px}
+.row{display:flex;flex-wrap:wrap;gap:10px;margin:14px 0}
+button{font:800 15px 'Bricolage Grotesque',sans-serif;color:var(--ink);background:var(--card);border:var(--bd);border-radius:99px;padding:9px 16px;cursor:pointer}
+button[aria-pressed=true]{background:var(--pop)}
+button:focus-visible,a:focus-visible{outline:3px dashed var(--ink);outline-offset:3px}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:20px;margin:24px 0}
+a.post{display:flex;flex-direction:column;justify-content:space-between;gap:18px;min-height:160px;padding:18px;text-decoration:none;color:inherit;background:var(--card);border:var(--bd);border-radius:var(--r);box-shadow:var(--sh)}
+a.post:nth-child(3n+1){background:var(--pop)}a.post:nth-child(3n+3){background:var(--alt)}
+a.post b{font-size:23px;line-height:1.15;font-weight:800}
+a.post:hover{translate:0 -4px}
+
+article{background:var(--card);border:var(--bd);border-radius:18px;padding:22px;margin:20px 0;max-width:70ch}
+.text{white-space:pre-wrap;font-size:18px}img{max-width:100%;border-radius:12px}
+input,textarea,select{width:100%;font:inherit;padding:10px;margin:6px 0;border:var(--bd);border-radius:10px;background:var(--card);color:var(--ink)}
+a.post{cursor:pointer}[hidden]{display:none!important}
+
+</style></head>
+<body><main>
+<h1>pasta_over_ problem</h1>
+<p class="hand">by Sakhi. Surviving 4th year on pasta, peace and overthinking.</p>
+<div class="row" id="cats"></div>
+<div id="view"></div>
+<div class="row"><button id="login">Writer login</button></div>
+<article id="editor" hidden>
+<p class="hand">Write something new</p>
+<select id="type"><option value="posts">Blog post</option><option value="polls">Poll</option></select>
+<select id="cat"><option value="c">College chaos</option><option value="h">Hostel life</option><option value="t">Travel</option><option value="m">Me, myself</option><option value="p">Photos</option></select>
+<input id="title" placeholder="Title or poll question">
+<label>Add up to 4 photos<input id="img" type="file" accept="image/*" multiple></label>
+<textarea id="body" rows="8" placeholder="Your story. For a poll, one option per line."></textarea>
+<button id="save">Post it</button>
+</article>
+</main>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+<script>
+const CONFIG={apiKey:"AIzaSyDsMczincuPeb3lPA4Tva8FnGZxaYPosuI",authDomain:"pasta-over-problem.firebaseapp.com",projectId:"pasta-over-problem",storageBucket:"pasta-over-problem.firebasestorage.app",messagingSenderId:"718782893506",appId:"1:718782893506:web:8716f374dd304644e7da5b"};
+const $=id=>document.getElementById(id);
+const C={all:'Everything',c:'College chaos',h:'Hostel life',t:'Travel',m:'Me, myself',p:'Photos',poll:'Polls'};
+let data={posts:[],polls:[]},cat='all',db,editing=null;
+const pics=p=>p.imgs||[];
+const writer=()=>db?!!firebase.auth().currentUser&&!firebase.auth().currentUser.isAnonymous:true;
+async function uid(){const a=firebase.auth();if(!a.currentUser)await a.signInAnonymously();return a.currentUser.uid}
+const el=(t,text,cls)=>{const e=document.createElement(t);if(text)e.textContent=text;if(cls)e.className=cls;return e};
+const fail=e=>alert('That did not work: '+e.message);
+function bar(box,o,start,fn){for(const k in o){const b=el('button',o[k]);b.setAttribute('aria-pressed',k===start);
+b.onclick=()=>{[...box.children].forEach(x=>x.setAttribute('aria-pressed',x===b));fn(k)};box.append(b)}}
+function render(){
+const v=$('view');v.textContent='';
+const post=data.posts.find(p=>'#'+p.id===location.hash);
+if(post){const a=el('article'),back=el('button','Back to all posts');back.onclick=()=>location.hash='';
+a.append(back,el('h2',post.title));pics(post).forEach(src=>{const i=el('img');i.src=src;i.alt=post.title;a.append(i)});
+a.append(el('div',post.body,'text'));v.append(a);social(post,a).catch(fail);
+if(writer()){const row=el('div','','row'),ed=el('button','Edit'),del=el('button','Delete');
+ed.onclick=()=>{editing=post;$('editor').hidden=false;$('type').value='posts';$('cat').value=post.cat;$('title').value=post.title;$('body').value=post.body;$('save').textContent='Save changes';$('editor').scrollIntoView()};
+del.onclick=async()=>{if(!confirm('Delete this post?'))return;try{if(db)await db.doc('posts/'+post.id).delete();else data.posts=data.posts.filter(p=>p!==post);location.hash='';await load()}catch(e){fail(e)}};
+row.append(ed,del);a.append(row)}return}
+if(cat==='poll'){data.polls.forEach(p=>v.append(pollCard(p)));if(!data.polls.length)v.append(el('p','No polls yet.','hand'));return}
+const list=el('div');list.id='list';
+data.posts.filter(p=>cat==='all'||p.cat===cat).forEach(p=>{const a=el('a','','post');a.href='#'+p.id;
+if(pics(p)[0]){const i=el('img');i.src=pics(p)[0];i.alt='';a.append(i)}
+a.append(el('b',p.title),el('span',C[p.cat]));list.append(a)});
+v.append(list.children.length?list:el('p','Nothing here yet.','hand'))}
+function pollCard(p){
+const a=el('article');a.append(el('h2',p.title));
+p.options.forEach((o,n)=>{const b=el('button',o),row=el('div','','row');row.append(b);a.append(row);
+b.onclick=()=>vote(p,n,a).catch(fail)});
+if(db)count(p,a).catch(()=>{});return a}
+async function count(p,a){
+const s=await db.collection('polls/'+p.id+'/votes').get();
+a.querySelectorAll('button').forEach((b,n)=>b.textContent=p.options[n]+' ('+s.docs.filter(d=>d.data().n===n).length+')')}
+async function vote(p,n,a){
+if(!db)return alert('Voting starts once Firebase is connected.');
+const auth=firebase.auth();if(!auth.currentUser)await auth.signInAnonymously();
+try{await db.doc('polls/'+p.id+'/votes/'+auth.currentUser.uid).set({n})}catch(e){alert('You have already voted on this one.')}
+await count(p,a)}
+async function social(p,a){
+const like=el('button','🤍 Like'),box=el('div'),list=el('div'),name=el('input'),text=el('input'),send=el('button','Comment');
+name.placeholder='Your name';name.maxLength=40;text.placeholder='Add a comment…';text.maxLength=500;
+box.append(like,list,name,text,send);a.append(box);
+if(!db){like.onclick=send.onclick=()=>alert('Likes and comments start once Firebase is connected.');return}
+const ref=db.doc('posts/'+p.id);
+async function refresh(){
+const [l,c]=await Promise.all([ref.collection('likes').get(),ref.collection('comments').orderBy('at').get()]);
+const me=firebase.auth().currentUser,mine=me&&l.docs.some(d=>d.id===me.uid);
+like.textContent=(mine?'❤️ ':'🤍 ')+l.size+(l.size===1?' like':' likes');
+like.onclick=async()=>{like.disabled=true;try{const r=ref.collection('likes').doc(await uid());(await r.get()).exists?await r.delete():await r.set({at:Date.now()});await refresh()}catch(e){fail(e)}like.disabled=false};
+list.textContent='';c.docs.forEach(d=>{const row=el('p');row.append(el('b',d.data().name+' '),el('span',d.data().text));
+if(writer()){const x=el('button','Remove');x.onclick=()=>d.ref.delete().then(refresh).catch(fail);row.append(' ',x)}list.append(row)})}
+send.onclick=async()=>{const n=name.value.trim(),t=text.value.trim();if(!n||!t)return alert('Add your name and a comment.');
+send.disabled=true;try{await uid();await ref.collection('comments').add({name:n,text:t,at:Date.now()});text.value='';await refresh()}catch(e){fail(e)}send.disabled=false};
+await refresh()}
+async function shrink(file){
+const bmp=await createImageBitmap(file),k=Math.min(1,900/Math.max(bmp.width,bmp.height)),c=document.createElement('canvas');
+c.width=bmp.width*k;c.height=bmp.height*k;c.getContext('2d').drawImage(bmp,0,0,c.width,c.height);return c.toDataURL('image/jpeg',.7)}
+async function load(){
+if(db)for(const k in data){const s=await db.collection(k).orderBy('at','desc').get();data[k]=s.docs.map(d=>({id:d.id,...d.data()}))}
+render()}
+$('save').onclick=async()=>{
+const k=$('type').value,title=$('title').value.trim(),text=$('body').value.trim();
+const item={title,at:Date.now()};
+if(k==='polls'){item.options=text.split('\n').map(s=>s.trim()).filter(Boolean);if(item.options.length<2)return alert('Add at least two options, one per line.')}
+else{Object.assign(item,{body:text,cat:$('cat').value});
+const files=[...$('img').files];if(files.length>4)return alert('Choose up to 4 photos.');
+try{item.imgs=files.length?await Promise.all(files.map(shrink)):(editing?pics(editing):[])}catch(e){return fail(e)}
+if(item.imgs.join('').length>900000)return alert('These photos are too big together. Try fewer.');
+if(editing)item.at=editing.at}
+if(!title)return alert('Add a title first.');
+try{if(editing&&k==='posts'){if(db)await db.doc('posts/'+editing.id).set(item);else Object.assign(editing,item)}
+else if(db)await db.collection(k).add(item);else data[k].unshift({id:'x'+Date.now(),...item})}catch(e){return fail(e)}
+editing=null;$('save').textContent='Post it';
+$('title').value=$('body').value=$('img').value='';await load();alert('Posted.')};
+if(CONFIG){firebase.initializeApp(CONFIG);db=firebase.firestore();
+firebase.auth().onAuthStateChanged(u=>{$('editor').hidden=!u||u.isAnonymous;render()});
+$('login').onclick=()=>firebase.auth().signInWithPopup(new firebase.auth.GoogleAuthProvider()).catch(fail)}
+else $('login').onclick=()=>{$('editor').hidden=!$('editor').hidden};
+bar($('cats'),C,'all',k=>{cat=k;history.replaceState(null,'',location.pathname);render()});
+onhashchange=render;
+load().catch(fail);
+</script></body></html>
