@@ -34,7 +34,7 @@ a.post{cursor:pointer}[hidden]{display:none!important}
 <p class="hand">by Sakhi. Surviving 4th year on pasta, peace and overthinking.</p>
 <div class="row" id="cats"></div>
 <div id="view"></div>
-<div class="row"><button id="login">Writer login</button></div>
+<div class="row"><button id="login" hidden>Writer login</button></div>
 <article id="editor" hidden>
 <p class="hand">Write something new</p>
 <select id="type"><option value="posts">Blog post</option><option value="polls">Poll</option></select>
@@ -131,5 +131,6 @@ $('login').onclick=()=>firebase.auth().signInWithPopup(new firebase.auth.GoogleA
 else $('login').onclick=()=>{$('editor').hidden=!$('editor').hidden};
 bar($('cats'),C,'all',k=>{cat=k;history.replaceState(null,'',location.pathname);render()});
 onhashchange=render;
+$('login').hidden=location.search!=='?write';
 load().catch(fail);
 </script></body></html>
